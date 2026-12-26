@@ -115,7 +115,7 @@ def write_feed(items):
 
 HE_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
 # Per-post UI strings. A post opts into Hebrew with a '*Lang: he*' line.
-UI = {'en': dict(read='min read', medium='Also on Medium'), 'he': dict(read='דקות קריאה', medium='גם ב-Medium')}
+UI = {'en': dict(read='min read'), 'he': dict(read='דקות קריאה')}
 
 def nice_date(d, lang):
     return f'{d.day} ב{HE_MONTHS[d.month - 1]} {d.year}' if lang == 'he' else d.strftime('%B %-d, %Y')
@@ -251,7 +251,9 @@ for f in sorted(glob.glob('posts/*.md'), reverse=True):
     body = blocks([l for l in lines if not l.startswith(('# ', '*Subtitle:', '*Title:', '*Description:', '*Image:', '*Lang:'))])
     nice = nice_date(datetime.date.fromisoformat(date), lang)
     mins = max(1, round(words(body) / 220))
-    art = f'<div class="wrap"><article><h1>{html.escape(title)}</h1><p class="deck">{html.escape(sub)}</p><p class="meta">{nice} · {mins} {UI[lang]["read"]} · <a href="https://medium.com/@omerlh">{UI[lang]["medium"]}</a></p>{body}</article></div>'
+    # Medium has no real right-to-left support, so Hebrew posts are not cross-posted.
+    medium = '' if lang == 'he' else ' · <a href="https://medium.com/@omerlh">Also on Medium</a>'
+    art = f'<div class="wrap"><article><h1>{html.escape(title)}</h1><p class="deck">{html.escape(sub)}</p><p class="meta">{nice} · {mins} {UI[lang]["read"]}{medium}</p>{body}</article></div>'
     ld = {'@context': 'https://schema.org', '@type': 'Article', 'headline': title, 'description': meta_desc, 'datePublished': date,
           'mainEntityOfPage': f'{BASE}/posts/{slug}/',
           'author': {'@type': 'Person', 'name': NAME, 'url': f'{BASE}/about/',
