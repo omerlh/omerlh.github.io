@@ -5,11 +5,81 @@
   <link href="https://omerlh.github.io/" rel="alternate" type="text/html" />
   <link href="https://omerlh.github.io/feed.xml" rel="self" type="application/atom+xml" />
   <id>https://omerlh.github.io/</id>
-  <updated>2026-10-23T00:00:00Z</updated>
+  <updated>2026-12-26T00:00:00Z</updated>
   <author>
     <name>Omer Levi Hevroni</name>
     <uri>https://omerlh.github.io/about/</uri>
   </author>
+  <entry xml:lang="he">
+    <title>העולם נהיה מסוכן, והמפתחות שלכם עדיין בקובץ</title>
+    <link href="https://omerlh.github.io/posts/workload-identity-spiffe/" rel="alternate" type="text/html" />
+    <id>https://omerlh.github.io/posts/workload-identity-spiffe/</id>
+    <published>2026-12-26T00:00:00Z</published>
+    <updated>2026-12-26T00:00:00Z</updated>
+    <author>
+      <name>Omer Levi Hevroni</name>
+    </author>
+    <summary>למה סודות קבועים מסוכנים, מה זה workload identity, ואיך SPIFFE ו-SPIRE עובדים. מבוא בעברית.</summary>
+    <content type="html">&lt;div lang="he" dir="rtl"&gt;&lt;p&gt;&lt;em&gt;למה סודות קבועים הם הבעיה, ואיך SPIFFE ו-SPIRE נותנים לקוד שלכם זהות במקום מפתח.&lt;/em&gt;&lt;/p&gt;
+&lt;hr&gt;
+&lt;p&gt;תעשו רגע ניסוי: פתחו טרמינל והריצו &lt;code&gt;env&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;כל מה שהופיע שם זמין לכל תוכנה שאתם מריצים מאותו טרמינל. גם לסקריפט ההתקנה של החבילה שהוספתם אתמול. גם לסוכן ה-AI שביקשתם ממנו "רק לתקן את הטסט". ואם יש שם מפתח לענן שלא פג אף פעם, מספיק שאחד מהם יקרא אותו פעם אחת.&lt;/p&gt;
+&lt;p&gt;להוציא סודות מהקוד היה צעד ראשון טוב. הצעד הבא הוא שלא יהיה מה להוציא.&lt;/p&gt;
+&lt;h2&gt;מה השתנה&lt;/h2&gt;
+&lt;p&gt;&lt;strong&gt;הקוד שאתם סומכים עליו הוא יעד.&lt;/strong&gt; ב-19 במרץ 2026 תוקפים פרסמו גרסאות זדוניות של Trivy, סורק אבטחה פופולרי, ושל ה-GitHub Actions שלו. &lt;a href="https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23"&gt;לפי ההודעה של Aqua&lt;/a&gt;, המתחזקת של Trivy, ב-&lt;code&gt;trivy-action&lt;/code&gt; הוחלפו 76 מתוך 77 תגיות הגרסה בקוד שגונב סודות. הפרסום נעשה באמצעות הרשאה גנובה.&lt;/p&gt;
+&lt;p&gt;תחשבו על זה: מי שהריץ כלי אבטחה, כדי להיות בטוח יותר, הריץ, אם נפל על השעות הלא נכונות, גונב סודות.&lt;/p&gt;
+&lt;p&gt;&lt;a href="https://www.stepsecurity.io/blog/teampcp-supply-chain-attack-cicd-secrets-cloudsek-disclosure"&gt;StepSecurity, בניתוח של מאגר שפרסמה CloudSEK&lt;/a&gt;, מייחסת לקמפיין כולו 78,330 סודות מ-2,186 ארגונים בתוך חמישה ימים. את המספרים האלה לא אימתתי בעצמי, אבל גם אם הם מנופחים פי עשרה, זה הרבה.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;והתוקפים מהירים יותר.&lt;/strong&gt; בספטמבר 2026 צוות המודיעין של Google &lt;a href="https://cloud.google.com/blog/topics/threat-intelligence/from-prompting-to-autonomy-the-evolution-of-adversarial-ai"&gt;תיאר תוקף&lt;/a&gt; שתכנן, בנה והריץ קמפיין המוני לאיסוף סיסמאות ומפתחות בעזרת סוכני AI, בפחות משש שעות.&lt;/p&gt;
+&lt;p&gt;המסקנה שלי: צריך להניח שבשלב כלשהו קוד זדוני ירוץ אצלכם. השאלה היא מה הוא ימצא.&lt;/p&gt;
+&lt;h2&gt;הבעיה עם סוד&lt;/h2&gt;
+&lt;p&gt;סוד מוכיח דבר אחד: מי שמחזיק בו, מחזיק בו.&lt;/p&gt;
+&lt;p&gt;הוא לא יודע אם זה השירות שלכם או מישהו ברומניה. ובדרך כלל:&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;&lt;strong&gt;הוא מועתק.&lt;/strong&gt; לקובץ &lt;code&gt;.env&lt;/code&gt;, ל-CI, להודעה ב-Slack "רק לרגע".&lt;/li&gt;&lt;li&gt;&lt;strong&gt;הוא לא פג.&lt;/strong&gt; המפתח שנוצר לבדיקה ב-2022 עדיין עובד, ומרגיש מצוין.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;קשה לדעת מי משתמש בו.&lt;/strong&gt; ולכן גם מפחיד להחליף אותו.&lt;/li&gt;&lt;/ul&gt;
+&lt;p&gt;"אז נשמור אותו במקום מאובטח." רעיון טוב, אבל כדי להגיע למקום המאובטח השירות צריך להזדהות. במה? בעוד סוד. ואיפה שומרים אותו?&lt;/p&gt;
+&lt;p&gt;זו בעיית ה-&lt;strong&gt;secret zero&lt;/strong&gt;: הסוד הראשון, זה שפותח את כל השאר. אפשר להזיז אותו ממקום למקום, אבל כל עוד הפתרון הוא "לתת לשירות סוד", הוא לא נעלם.&lt;/p&gt;
+&lt;h2&gt;Workload identity: מה שאתה, לא מה שאתה יודע&lt;/h2&gt;
+&lt;p&gt;קודם כול, workload הוא פשוט תוכנה שרצה: שירות, job, קונטיינר, pipeline.&lt;/p&gt;
+&lt;p&gt;מפתח לדירה פותח את הדלת לכל מי שמחזיק אותו. תעודת זהות עם תמונה אומרת מי אתם, מישהו הנפיק אותה אחרי שבדק, והיא פגה.&lt;/p&gt;
+&lt;p&gt;Workload identity עושה את אותו הדבר לתוכנה:&lt;/p&gt;
+&lt;ol&gt;&lt;li&gt;גורם מהימן &lt;strong&gt;בודק&lt;/strong&gt; מה רץ ואיפה: על איזה שרת, באיזה namespace, עם איזה service account.&lt;/li&gt;&lt;li&gt;הוא מנפיק לו &lt;strong&gt;תעודה קצרת מועד&lt;/strong&gt;.&lt;/li&gt;&lt;li&gt;התעודה &lt;strong&gt;מתחדשת אוטומטית&lt;/strong&gt;, בלי שאף אחד נוגע בה.&lt;/li&gt;&lt;li&gt;הצד השני &lt;strong&gt;מאמת את התעודה&lt;/strong&gt;, ומחליט מה מותר לבעליה.&lt;/li&gt;&lt;/ol&gt;
+&lt;p&gt;השירות לא צריך להביא איתו סוד מהבית. הזהות שלו נגזרת מהסביבה שבה הוא רץ.&lt;/p&gt;
+&lt;p&gt;אם חיברתם פעם GitHub Actions ל-AWS בלי access key, כבר השתמשתם ברעיון הזה. רן בר-זיק &lt;a href="https://internet-israel.com/%D7%A4%D7%99%D7%AA%D7%95%D7%97-%D7%90%D7%99%D7%A0%D7%98%D7%A8%D7%A0%D7%98/%D7%91%D7%A0%D7%99%D7%99%D7%AA-%D7%90%D7%AA%D7%A8%D7%99-%D7%90%D7%99%D7%A0%D7%98%D7%A8%D7%A0%D7%98-%D7%9C%D7%9E%D7%A4%D7%AA%D7%97%D7%99%D7%9D/%D7%9E%D7%95%D7%93%D7%9C-%D7%94%D7%A8%D7%A9%D7%90%D7%95%D7%AA-%D7%9E%D7%91%D7%95%D7%A1%D7%A1-%D7%98%D7%95%D7%A7%D7%A0%D7%99%D7%9D-%D7%A1%D7%A1%D7%9E%D7%90%D7%95%D7%AA-%D7%9C%D7%A2%D7%95%D7%9E%D7%AA-oi/"&gt;כתב על זה מדריך טוב בעברית&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;לכל ענן גדול יש גרסה משלו. מה קורה כשיש לכם כמה עננים, Kubernetes, וגם כמה שרתים שאף אחד לא זוכר מי הקים? כאן צריך תקן.&lt;/p&gt;
+&lt;h2&gt;SPIFFE: התקן&lt;/h2&gt;
+&lt;p&gt;&lt;a href="https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/"&gt;SPIFFE&lt;/a&gt; (מבוטא "ספיפי") הוא תקן פתוח לזהות של workloads. יש בו ארבעה מושגים שכדאי להכיר.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;SPIFFE ID&lt;/strong&gt; הוא השם. הוא נראה כמו כתובת:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;spiffe://example.org/ns/shop/sa/payments&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;כאן זה השירות &lt;code&gt;payments&lt;/code&gt; ב-namespace בשם &lt;code&gt;shop&lt;/code&gt;. את מבנה הנתיב אתם קובעים.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Trust domain&lt;/strong&gt; הוא החלק הראשון, &lt;code&gt;example.org&lt;/code&gt;. זה שורש האמון: כל מי ששייך אליו מקבל תעודות מאותה סמכות.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;SVID&lt;/strong&gt; הוא התעודה עצמה, המסמך שבו ה-workload מוכיח את זהותו. יש שני סוגים: תעודת X.509 או טוקן JWT. כשאפשר, עדיף X.509. טוקן הוא כמו כרטיס כניסה: מי שהעתיק אותו יכול להציג אותו בעצמו, עד שיפוג. תעודה מגיעה עם מפתח פרטי שלא נשלח לצד השני, ולכן מי שראה רק את התעודה לא יכול להתחזות.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Workload API&lt;/strong&gt; הוא הדרך לקבל את התעודה. והנה הטריק: כדי לקרוא לו, ה-workload &lt;strong&gt;לא צריך להציג שום טוקן&lt;/strong&gt;, והוא אפילו לא צריך לדעת מי הוא. הזיהוי נעשה מבחוץ. אין secret zero.&lt;/p&gt;
+&lt;h2&gt;SPIRE: המימוש&lt;/h2&gt;
+&lt;p&gt;SPIFFE הוא המפרט. &lt;a href="https://spiffe.io/docs/latest/spire-about/spire-concepts/"&gt;SPIRE&lt;/a&gt; הוא התוכנה שמממשת אותו. יש בה שני רכיבים עיקריים:&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;&lt;strong&gt;SPIRE Server&lt;/strong&gt;: מחזיק את רשימת הזהויות ואת הכללים, וחותם על תעודות.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;SPIRE Agent&lt;/strong&gt;: רץ על כל node, ומגיש את ה-Workload API למה שרץ עליו.&lt;/li&gt;&lt;/ul&gt;
+&lt;pre&gt;&lt;code&gt;                SPIRE Server
+                     |
+          (1) node attestation
+                     |
+   +----------- Node ------------+
+   |        SPIRE Agent          |
+   |             |               |
+   |   (2) workload attestation  |
+   |             |               |
+   |        payments pod         |
+   +-----------------------------+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;האימות קורה בשני שלבים, שנקראים attestation:&lt;/p&gt;
+&lt;ol&gt;&lt;li&gt;&lt;strong&gt;Node attestation&lt;/strong&gt;: כש-agent מתחבר לשרת בפעם הראשונה, הוא צריך להוכיח על איזו מכונה הוא רץ. למשל, בעזרת מסמך זהות שספק הענן נותן למכונה.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Workload attestation&lt;/strong&gt;: כש-workload מבקש תעודה, ה-agent שואל "מי התהליך הזה?". הוא בודק את זה מול מערכת ההפעלה ו-Kubernetes, ומשווה לכללים שהגדרתם.&lt;/li&gt;&lt;/ol&gt;
+&lt;p&gt;התאים לכלל? קיבל SVID. לא התאים? לא קיבל. אין סיסמה לנחש ואין קובץ להעתיק.&lt;/p&gt;
+&lt;h2&gt;מה זה לא פותר&lt;/h2&gt;
+&lt;p&gt;כאן הייתי רוצה לכתוב "ומאז אנחנו ישנים טוב". לא.&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;&lt;strong&gt;קוד זדוני בתוך ה-workload&lt;/strong&gt; יכול להשתמש בזהות שלו כל עוד הוא רץ שם. כשהתלות שלכם היא התוקף, היא בפנים.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;גם תעודות זמניות אפשר לגנוב.&lt;/strong&gt; התוקף מקבל פחות זמן, לא אפס.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;הרשאות רחבות מדי נשארות רחבות מדי.&lt;/strong&gt; זהות אומרת מי אתם, לא מה נכון להרשות לכם.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;SPIRE הוא עוד תשתית&lt;/strong&gt; שצריך לתפעל, לשדרג ולאבטח. אם כל מה שיש לכם רץ בענן אחד, ה-workload identity המובנה שלו כנראה מספיק.&lt;/li&gt;&lt;/ul&gt;
+&lt;p&gt;הרווח הוא לא "אי אפשר לפרוץ". הרווח הוא שמה שנגנב שווה פחות, ואתם יודעים של מי הוא היה.&lt;/p&gt;
+&lt;h2&gt;קחו את זה איתכם&lt;/h2&gt;
+&lt;p&gt;לא צריך להתקין כלום כדי להתחיל:&lt;/p&gt;
+&lt;ol&gt;&lt;li&gt;&lt;strong&gt;ספרו&lt;/strong&gt; כמה סודות קבועים יש לכם ב-CI. נחשו לפני שאתם סופרים.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;בחרו אחד&lt;/strong&gt; שמוביל לענן, והחליפו אותו בחיבור OIDC.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;שאלו על כל אחד מהשאר:&lt;/strong&gt; אם הוא דולף הלילה, מה התוקף יכול לעשות, ואיך נדע?&lt;/li&gt;&lt;/ol&gt;
+&lt;p&gt;השאלה השלישית היא הלא-נעימה, ולכן היא החשובה.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;מה מסתתר אצלכם ב-&lt;code&gt;env&lt;/code&gt;? את הערכים תשמרו לעצמכם.&lt;/em&gt;&lt;/p&gt;&lt;/div&gt;</content>
+  </entry>
   <entry>
     <title>Nobody Wanted My Threat Models in 2019. Then We Started Writing for Agents.</title>
     <link href="https://omerlh.github.io/posts/threat-modeling-for-agents/" rel="alternate" type="text/html" />

@@ -3,6 +3,7 @@
 
   posts/YYYY-MM-DD-slug.md -> posts/<slug>/index.html   (first line '# Title', then '*Subtitle: ...*')
   Optional post lines, same shape as Subtitle: *Title:*, *Description:*, *Image:* (share-image URL or site path; default /og.png)
+  Add '*Lang: he*' for a right-to-left Hebrew post. Header, footer and index pages stay English.
   A heading may end with {#anchor} to set a stable id. A list of "- [ ]" / "- [x]" items renders as checkboxes.
   pages/*.md               -> <name>/index.html
   archive/<slug>/index.html are re-wrapped in the current layout (content untouched).
@@ -101,12 +102,26 @@ def write_feed(items):
         el(entry, 'updated', when)
         who = el(entry, 'author')
         el(who, 'name', NAME)
+        content = item['content']
+        if item.get('lang') == 'he':
+            entry.set('{http://www.w3.org/XML/1998/namespace}lang', 'he')
+            content = f'<div{lang_attrs("he")}>{content}</div>'
         el(entry, 'summary', item['summary'])
-        el(entry, 'content', item['content'], type='html')
+        el(entry, 'content', content, type='html')
     ET.indent(feed, space='  ')
     ET.ElementTree(feed).write('feed.xml', encoding='utf-8', xml_declaration=True)
     with open('feed.xml', 'ab') as fh:
         fh.write(b'\n')
+
+HE_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+# Per-post UI strings. A post opts into Hebrew with a '*Lang: he*' line.
+UI = {'en': dict(read='min read', medium='Also on Medium'), 'he': dict(read='דקות קריאה', medium='גם ב-Medium')}
+
+def nice_date(d, lang):
+    return f'{d.day} ב{HE_MONTHS[d.month - 1]} {d.year}' if lang == 'he' else d.strftime('%B %-d, %Y')
+
+def lang_attrs(lang):
+    return ' lang="he" dir="rtl"' if lang == 'he' else ''
 
 def inline(t):
     t = html.escape(t, quote=False)
@@ -188,7 +203,7 @@ def blocks(lines):
         out.append('<p>' + inline(' '.join(p)) + '</p>')
     return '\n'.join(out)
 
-def layout(title, desc, body, path, active='', wide=False, kind='website', ld=None, published=None, image=None):
+def layout(title, desc, body, path, active='', wide=False, kind='website', ld=None, published=None, image=None, lang='en'):
     """path is the page's URL path relative to the site root, e.g. 'posts/x/'."""
     up = '../' * path.strip('/').count('/') + ('../' if path.strip('/') else '') if False else '../' * (len([p for p in path.split('/') if p]))
     root = up or './'
@@ -200,8 +215,9 @@ def layout(title, desc, body, path, active='', wide=False, kind='website', ld=No
     ldjson = ('<script type="application/ld+json">' + json.dumps(ld).replace('</', '<\\/') + '</script>') if ld else ''
     published_meta = f'<meta property="article:published_time" content="{atom_time(published)}">' if published else ''
     dims = '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' if img == DEFAULT_IMAGE else ''
+    chrome = ' lang="en" dir="ltr"' if lang == 'he' else ''  # header and footer stay English
     return f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="{lang}"{' dir="rtl"' if lang == "he" else ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{url}"><link rel="icon" href="{FAVICON}"><link rel="stylesheet" href="{up}style.css">
 <link rel="alternate" type="application/atom+xml" title="{e(NAME)}" href="{BASE}/feed.xml">
@@ -209,9 +225,9 @@ def layout(title, desc, body, path, active='', wide=False, kind='website', ld=No
 <meta property="og:site_name" content="{e(NAME)}"><meta property="og:image" content="{e(img)}">{dims}<meta property="og:image:alt" content="{e(title)}">{published_meta}
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{e(img)}"><meta name="twitter:site" content="{TWITTER}"><meta name="twitter:creator" content="{TWITTER}">
 <meta name="color-scheme" content="light">{analytics}{ldjson}</head><body>
-<header class="site"><div class="wrap{" wide" if wide else ""}"><a class="brand" href="{root}">Omer <span>Levi</span> Hevroni</a><nav>{nav}</nav></div></header>
+<header class="site"{chrome}><div class="wrap{" wide" if wide else ""}"><a class="brand" href="{root}">Omer <span>Levi</span> Hevroni</a><nav>{nav}</nav></div></header>
 <main>{body}</main>
-<footer><div class="wrap"><span>© {datetime.date.today().year} {NAME}</span><span><a href="https://medium.com/@omerlh">Medium</a> · <a href="https://github.com/omerlh">GitHub</a> · <a href="https://www.linkedin.com/in/omerlh">LinkedIn</a> · <a href="https://x.com/omerlh">X</a> · <a href="{root}feed.xml">Subscribe</a></span></div></footer>
+<footer{chrome}><div class="wrap"><span>© {datetime.date.today().year} {NAME}</span><span><a href="https://medium.com/@omerlh">Medium</a> · <a href="https://github.com/omerlh">GitHub</a> · <a href="https://www.linkedin.com/in/omerlh">LinkedIn</a> · <a href="https://x.com/omerlh">X</a> · <a href="{root}feed.xml">Subscribe</a></span></div></footer>
 </body></html>'''
 
 def write(path, content):
@@ -231,22 +247,23 @@ for f in sorted(glob.glob('posts/*.md'), reverse=True):
     meta_title = next((re.sub(r'^\*Title: (.*)\*$', r'\1', l) for l in lines if l.startswith('*Title:')), title)
     meta_desc = next((re.sub(r'^\*Description: (.*)\*$', r'\1', l) for l in lines if l.startswith('*Description:')), sub)
     image = next((re.sub(r'^\*Image: (.*)\*$', r'\1', l).strip() for l in lines if l.startswith('*Image:')), '')
-    body = blocks([l for l in lines if not l.startswith(('# ', '*Subtitle:', '*Title:', '*Description:', '*Image:'))])
-    nice = datetime.date.fromisoformat(date).strftime('%B %-d, %Y')
+    lang = next((re.sub(r'^\*Lang: (.*)\*$', r'\1', l).strip() for l in lines if l.startswith('*Lang:')), 'en')
+    body = blocks([l for l in lines if not l.startswith(('# ', '*Subtitle:', '*Title:', '*Description:', '*Image:', '*Lang:'))])
+    nice = nice_date(datetime.date.fromisoformat(date), lang)
     mins = max(1, round(words(body) / 220))
-    art = f'<div class="wrap"><article><h1>{html.escape(title)}</h1><p class="deck">{html.escape(sub)}</p><p class="meta">{nice} · {mins} min read · <a href="https://medium.com/@omerlh">Also on Medium</a></p>{body}</article></div>'
+    art = f'<div class="wrap"><article><h1>{html.escape(title)}</h1><p class="deck">{html.escape(sub)}</p><p class="meta">{nice} · {mins} {UI[lang]["read"]} · <a href="https://medium.com/@omerlh">{UI[lang]["medium"]}</a></p>{body}</article></div>'
     ld = {'@context': 'https://schema.org', '@type': 'Article', 'headline': title, 'description': meta_desc, 'datePublished': date,
           'mainEntityOfPage': f'{BASE}/posts/{slug}/',
           'author': {'@type': 'Person', 'name': NAME, 'url': f'{BASE}/about/',
                      'sameAs': ['https://github.com/omerlh', 'https://www.linkedin.com/in/omerlh', 'https://medium.com/@omerlh']}}
     path = f'posts/{slug}/'
-    write(f'posts/{slug}/index.html', layout(meta_title, meta_desc, art, path, 'posts/', kind='article', ld=ld, published=date, image=image or None))
+    write(f'posts/{slug}/index.html', layout(meta_title, meta_desc, art, path, 'posts/', kind='article', ld=ld, published=date, image=image or None, lang=lang))
     lead = f'<p><em>{html.escape(sub)}</em></p>\n' if sub else ''
-    posts.append(dict(date=date, slug=slug, title=title, sub=sub, mins=mins, nice=nice, path=path,
+    posts.append(dict(date=date, slug=slug, title=title, sub=sub, mins=mins, nice=nice, path=path, lang=lang,
                        summary=meta_desc or sub or title, content=absolutize(lead + body, page_url(path))))
 
 def card(p, up=''):
-    return f'<a class="card" href="{up}posts/{p["slug"]}/"><h3>{html.escape(p["title"])}</h3><p>{html.escape(p["sub"])}</p><small>{p["nice"]} · {p["mins"]} min read</small></a>'
+    return f'<a class="card" href="{up}posts/{p["slug"]}/"{lang_attrs(p["lang"])}><h3>{html.escape(p["title"])}</h3><p>{html.escape(p["sub"])}</p><small>{p["nice"]} · {p["mins"]} {UI[p["lang"]]["read"]}</small></a>'
 
 # ---- pages
 for f in sorted(glob.glob('pages/*.md')):
